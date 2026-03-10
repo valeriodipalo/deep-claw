@@ -1,0 +1,126 @@
+Metadata-Version: 2.4
+Name: deep-claw
+Version: 0.1.0
+Summary: Telegram-to-agent background service skeleton
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: openai>=1.68.0
+Requires-Dist: pydantic>=2.10.0
+Requires-Dist: pydantic-settings>=2.7.0
+Requires-Dist: python-telegram-bot>=22.0
+
+# Deep Claw
+
+Minimal skeleton for a background service that:
+
+1. receives Telegram messages,
+2. forwards them to an agent interface,
+3. sends the agent output back to Telegram.
+
+## Architecture
+
+- `TelegramListener`: receives updates from Telegram using long polling.
+- `MessageQueue`: decouples Telegram I/O from agent processing.
+- `AgentRunner`: interface for your AI logic.
+- `StubAgentRunner`: placeholder while you build the real agent.
+- `OpenAIAgentRunner`: optional adapter using the OpenAI Responses API.
+
+Flow:
+
+`Telegram -> handler -> async queue -> agent runner -> Telegram reply`
+
+## Quick start
+
+### 1. Create the bot in Telegram
+
+Use the official Telegram flow with `@BotFather`:
+
+1. Open Telegram and message `@BotFather`.
+2. Run `/newbot`.
+3. Choose a display name and a unique username ending in `bot`.
+4. Copy the bot token.
+
+Telegram's official docs:
+
+- https://core.telegram.org/bots
+- https://core.telegram.org/bots/tutorial
+
+### 2. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Set:
+
+- `TELEGRAM_BOT_TOKEN`: the token from `@BotFather`
+- `OPENAI_API_KEY`: optional, needed only for `AGENT_MODE=openai`
+- `AGENT_MODE`: `stub` or `openai`
+- `TELEGRAM_ALLOWED_CHAT_IDS`: optional comma-separated allowlist
+
+### 3. Install dependencies
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+### 4. Run the service
+
+```bash
+source .venv/bin/activate
+python -m deep_claw.main
+```
+
+Then send a message to your bot in Telegram.
+
+## How Telegram connection works
+
+This skeleton uses long polling because it is the simplest way to keep a bot running in the background while you build the agent.
+
+- Your process opens a persistent connection to Telegram.
+- Telegram returns new updates as users send messages.
+- Your code handles the update and can reply with the Bot API.
+
+To confirm your token is valid, Telegram documents a simple check:
+
+```text
+https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getMe
+```
+
+If you later want a production setup:
+
+- keep polling for a single-process worker, or
+- switch to webhooks if you already run a public HTTPS server.
+
+## Connecting your agent
+
+The only method your custom agent needs is:
+
+```python
+async def run(self, message: IncomingMessage) -> str:
+    ...
+```
+
+You can replace `StubAgentRunner` with:
+
+- an OpenAI-based implementation,
+- a local model,
+- a tool-using orchestrator,
+- a workflow engine.
+
+## Files
+
+- `src/deep_claw/main.py`: app entrypoint
+- `src/deep_claw/telegram_service.py`: Telegram intake and reply
+- `src/deep_claw/worker.py`: background queue worker
+- `src/deep_claw/agent.py`: agent interface and implementations
+- `src/deep_claw/config.py`: environment settings
+
+## Next steps
+
+- Persist conversations in SQLite or Postgres.
+- Add structured logging.
+- Add retry and dead-letter handling for failed jobs.
+- Switch from polling to webhook mode if needed.
